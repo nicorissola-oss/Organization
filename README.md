@@ -2,6 +2,10 @@
 
 Orden de tareas facultativas.
 
+Dos apps de una sola pantalla, sin instalación ni servidor:
+[Prioridades](#prioridades) (raíz) y
+[Código Secreto](#código-secreto) (`codigo-secreto/`).
+
 ## Prioridades
 
 App de una sola pantalla para ordenar lo que tenés que estudiar. Tarjetas de
@@ -59,3 +63,35 @@ instalación, servidor ni conexión a internet.
 
 En el celular conviene agregarla a la pantalla de inicio ("Añadir a pantalla
 principal" en el menú del navegador) para abrirla como una app.
+
+## Código Secreto
+
+Juego de palabras para dos equipos, en `codigo-secreto/`. Una grilla de 25
+palabras: cada equipo tiene las suyas, hay neutrales y una carta que hace
+perder en el acto.
+
+- **Roles**: cada equipo elige un **jefe de espías**. Solo los jefes ven de qué
+  color es cada palabra.
+- **Pista**: el jefe toca "Dar pista", escribe **una palabra y un número**
+  (o ∞ para intentos libres). El equipo tiene ese número **más uno** de
+  intentos.
+- **Adivinar**: se toca una carta y se vuelve a tocar para confirmar, así no se
+  destapa nada de un roce. Si es del color propio siguen; si es neutral o del
+  rival, cambia el turno; si es la del asesino, pierden.
+- **Ganar**: el primero que destapa todas sus palabras. El equipo que arranca
+  tiene una carta de más.
+- **Ver clave**: el botón pinta la grilla con los colores y avisa con una cinta
+  roja para que nadie más mire. Se apaga sola al dar la pista y al cambiar de
+  turno.
+- **Segundo teléfono**: cada partida tiene un código (ej. `AB4-K7M`). Si se
+  escribe en otro teléfono aparecen las mismas palabras con la misma clave, así
+  los dos jefes miran la suya sin pasarse el aparato. Las cartas se destapan en
+  el teléfono principal.
+- **Marcador**: cuántas cartas le faltan a cada equipo y cuántas partidas ganó
+  cada uno. La partida en curso se guarda: si se cierra la app, sigue donde
+  estaba.
+
+Se abre igual que Prioridades: `codigo-secreto/index.html` en cualquier
+navegador, o `https://nicorissola-oss.github.io/Organization/codigo-secreto/`
+si está publicado con GitHub Pages. También se instala en la pantalla de
+inicio, con su propio ícono, y anda sin internet.

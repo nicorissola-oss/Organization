@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Codigo Secreto">
+<meta name="description" content="Juego de palabras por equipos: los jefes dan una pista y su equipo adivina las palabras propias sin tocar la del asesino.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Código Secreto</title>
+<style>
+  /* Tema oscuro fijo: la grilla se lee mejor y no cambia de color al pasar
+     el telefono de mano en mano. */
+  :root{
+    --bg:#0f1220;
+    --bg-soft:#171a2e;
+    --bg-card:#e9eaf2;
+    --text:#f2f3f8;
+    --muted:#9aa0bd;
+    --line:rgba(255,255,255,.14);
+    --rojo:#e0453f;
+    --rojo-soft:#8d2a26;
+    --azul:#2f8fd6;
+    --azul-soft:#1d5c8c;
+    --neutro:#c9b79c;
+    --neutro-soft:#7d7263;
+    --asesino:#101219;
+    --radius:16px;
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    min-height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:640px;margin:0 auto;padding:18px 12px 28px}
+
+  h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.02em}
+  .sub{margin:6px 0 18px;color:var(--muted);font-size:13.5px;line-height:1.45}
+
+  button{touch-action:manipulation;font-family:inherit}
+  .btn{
+    border:1px solid var(--line);background:transparent;color:var(--text);
+    border-radius:999px;padding:11px 18px;min-height:44px;
+    font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{color:var(--muted)}
+  .btn.ghost:hover{color:var(--text)}
+  .btn.primary{
+    background:var(--text);color:#14162a;border-color:transparent;
+    font-size:16px;font-weight:800;padding:14px 22px;
+  }
+  .btn.wide{width:100%}
+  .btn[disabled]{opacity:.4;cursor:default}
+  .btn[disabled]:active{transform:none}
+
+  .screen{display:none}
+  .screen.on{display:block}
+
+  /* --- pantalla inicial --- */
+
+  .panel{
+    background:var(--bg-soft);border:1px solid var(--line);
+    border-radius:var(--radius);padding:16px;margin-bottom:14px;
+  }
+  .panel h2{margin:0 0 4px;font-size:15px;letter-spacing:-.01em}
+  .panel p{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.5}
+  .panel p:last-child{margin-bottom:0}
+
+  .campo{display:flex;gap:8px}
+  .campo input{
+    flex:1 1 auto;min-width:0;background:rgba(255,255,255,.06);
+    border:1px solid var(--line);border-radius:12px;color:var(--text);
+    padding:12px 14px;font-family:inherit;font-size:16px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;
+  }
+  .campo input::placeholder{letter-spacing:.08em;font-weight:500;color:var(--muted)}
+  .campo input:focus{outline:2px solid rgba(255,255,255,.4);outline-offset:1px}
+
+  .aviso{color:var(--rojo);font-size:12.5px;margin:10px 0 0;min-height:0}
+  .aviso:empty{display:none}
+
+  details.reglas{margin:0}
+  details.reglas summary{
+    cursor:pointer;font-size:14px;font-weight:600;color:var(--muted);list-style:none;
+  }
+  details.reglas summary::-webkit-details-marker{display:none}
+  details.reglas summary::after{content:" ▾";}
+  details.reglas[open] summary::after{content:" ▴";}
+  details.reglas ol{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.6}
+  details.reglas li{margin-bottom:7px}
+  details.reglas b{color:var(--text)}
+
+  .historial{display:flex;align-items:center;justify-content:center;gap:14px;
+    color:var(--muted);font-size:13px;margin-top:2px}
+  .historial b{font-variant-numeric:tabular-nums;font-size:15px}
+  .historial .r{color:var(--rojo)}
+  .historial .a{color:var(--azul)}
+
+  /* --- cabecera del juego --- */
+
+  .marcador{display:flex;align-items:stretch;gap:8px;margin-bottom:10px}
+  .equipo{
+    flex:1 1 0;border-radius:13px;padding:9px 10px;border:2px solid transparent;
+    background:rgba(255,255,255,.05);
+  }
+  .equipo .nombre{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;opacity:.85}
+  .equipo .faltan{font-size:23px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .equipo.rojo{color:#ffb3b0}
+  .equipo.azul{color:#a8d5f7}
+  .equipo.rojo.activo{background:rgba(224,69,63,.22);border-color:var(--rojo);color:#fff}
+  .equipo.azul.activo{background:rgba(47,143,214,.22);border-color:var(--azul);color:#fff}
+
+  .barra{
+    display:flex;align-items:center;gap:10px;min-height:60px;
+    background:var(--bg-soft);border:1px solid var(--line);
+    border-radius:14px;padding:10px 12px;margin-bottom:12px;
+  }
+  .barra .texto{flex:1 1 auto;min-width:0}
+  .barra .titulo{font-size:15px;font-weight:700;line-height:1.25}
+  .barra .pie{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .barra .pista{
+    font-size:19px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;
+    overflow-wrap:anywhere;
+  }
+  .barra.rojo{border-color:rgba(224,69,63,.55);background:rgba(224,69,63,.12)}
+  .barra.azul{border-color:rgba(47,143,214,.55);background:rgba(47,143,214,.12)}
+  .barra.sacude{animation:sacudir .4s ease}
+  @keyframes sacudir{
+    10%,90%{transform:translateX(-2px)}
+    30%,70%{transform:translateX(4px)}
+    50%{transform:translateX(-5px)}
+  }
+  .intentos{
+    flex:0 0 auto;min-width:44px;height:44px;padding:0 10px;border-radius:12px;
+    background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
+    font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;
+  }
+
+  /* --- grilla --- */
+
+  #grilla{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px;
+  }
+  .carta{
+    position:relative;aspect-ratio:1/1.18;border:0;padding:3px 2px;
+    border-radius:10px;background:var(--bg-card);color:#1a1c2b;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    font-family:inherit;font-size:clamp(9px,2.85vw,15px);font-weight:800;
+    line-height:1.1;letter-spacing:-.01em;text-transform:uppercase;
+    overflow-wrap:anywhere;hyphens:auto;cursor:pointer;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+    transition:transform .12s ease, box-shadow .12s ease, background .25s ease, color .25s ease;
+  }
+  .carta:active{transform:scale(.96)}
+  .carta.larga{font-size:clamp(8px,2.45vw,13.5px);letter-spacing:-.02em}
+  .carta.muy-larga{font-size:clamp(7.5px,2.15vw,12px);letter-spacing:-.03em}
+  .carta .txt{position:relative;z-index:1}
+
+  /* Marca de la clave, solo visible en la vista del jefe. */
+  .carta .marca{
+    display:none;position:absolute;inset:0;border-radius:inherit;
+    border:4px solid transparent;
+  }
+  #grilla.clave .carta:not(.abierta) .marca{display:block}
+  #grilla.clave .carta.k1 .marca{border-color:var(--rojo);background:rgba(224,69,63,.28)}
+  #grilla.clave .carta.k2 .marca{border-color:var(--azul);background:rgba(47,143,214,.28)}
+  #grilla.clave .carta.k0 .marca{border-color:var(--neutro);background:rgba(201,183,156,.3)}
+  #grilla.clave .carta.k3 .marca{border-color:#000;background:rgba(0,0,0,.72)}
+  #grilla.clave .carta.k3{color:#fff}
+
+  .carta.elegida{
+    outline:3px solid #fff;outline-offset:2px;transform:scale(.96);
+  }
+  .carta.abierta{
+    color:#fff;cursor:default;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+    animation:destapar .3s ease;
+  }
+  .carta.abierta:active{transform:none}
+  .carta.abierta.k1{background:var(--rojo)}
+  .carta.abierta.k2{background:var(--azul)}
+  .carta.abierta.k0{background:var(--neutro);color:#2a2519}
+  .carta.abierta.k3{background:var(--asesino);box-shadow:inset 0 0 0 2px #444}
+  .carta.abierta .txt{opacity:.55;font-size:.86em}
+  @keyframes destapar{
+    0%{transform:scale(1)}
+    45%{transform:scale(1.09)}
+    100%{transform:scale(1)}
+  }
+  #grilla.bloqueada .carta:not(.abierta){cursor:default}
+
+  .pie-acciones{display:flex;flex-wrap:wrap;gap:8px}
+  .pie-acciones .btn{flex:1 1 auto}
+
+  .cinta{
+    display:none;align-items:center;gap:8px;margin-bottom:10px;
+    border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.4;
+    background:rgba(224,69,63,.16);border:1px solid rgba(224,69,63,.5);
+  }
+  .cinta.on{display:flex}
+
+  /* --- capas --- */
+
+  .capa{
+    position:fixed;inset:0;z-index:60;display:none;
+    align-items:center;justify-content:center;padding:20px;
+    background:rgba(6,8,16,.72);backdrop-filter:blur(3px);
+  }
+  .capa.on{display:flex}
+  .caja{
+    width:100%;max-width:360px;background:var(--bg-soft);
+    border:1px solid var(--line);border-radius:20px;padding:18px;
+    box-shadow:0 22px 50px rgba(0,0,0,.5);
+    animation:subir .18s ease;
+  }
+  @keyframes subir{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .caja h2{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
+  .caja p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.5}
+  .caja input.texto{
+    width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:12px;color:var(--text);padding:13px 14px;
+    font-family:inherit;font-size:17px;font-weight:700;text-transform:uppercase;
+  }
+  .caja input.texto:focus{outline:2px solid rgba(255,255,255,.4);outline-offset:1px}
+  .numeros{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 16px}
+  .num{
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);
+    border-radius:11px;min-height:44px;font-size:16px;font-weight:800;cursor:pointer;
+  }
+  .num.on{background:var(--text);color:#14162a;border-color:transparent}
+  .acciones{display:flex;gap:8px}
+  .acciones .btn{flex:1 1 0}
+
+  .final{text-align:center}
+  .final .quien{
+    font-size:30px;font-weight:900;letter-spacing:-.02em;margin:2px 0 6px;
+  }
+  .final .quien.rojo{color:var(--rojo)}
+  .final .quien.azul{color:var(--azul)}
+  .final .motivo{color:var(--muted);font-size:13.5px;line-height:1.5;margin:0 0 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ pantalla inicial ============ -->
+  <section id="inicio" class="screen on">
+    <h1>Código Secreto</h1>
+    <p class="sub">Dos equipos, 25 palabras y un jefe de espías por lado que solo
+    puede hablar con una palabra y un número.</p>
+
+    <div class="panel">
+      <h2>Partida nueva</h2>
+      <p>Se reparten 25 palabras al azar en este teléfono. Va pasando de mano en
+      mano: los jefes miran la clave, los equipos adivinan.</p>
+      <button id="btn-nueva" class="btn primary wide">Empezar partida</button>
+      <div id="historial" class="historial" hidden>
+        <span>Ganadas</span>
+        <b class="r" id="hist-rojo">0</b><span>·</span><b class="a" id="hist-azul">0</b>
+        <button id="btn-reset-hist" class="btn ghost" style="padding:6px 12px;min-height:0;font-size:12px">Borrar</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Segundo teléfono para el otro jefe</h2>
+      <p>Cada partida tiene un código. Si lo escribís en otro teléfono, aparece
+      la misma clave y los dos jefes miran la suya sin pasarse el aparato. Las
+      cartas que se destapan se marcan en el teléfono principal.</p>
+      <div class="campo">
+        <input id="codigo-in" type="text" inputmode="text" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" maxlength="7"
+               placeholder="Código" aria-label="Código de la partida">
+        <button id="btn-unir" class="btn">Ver clave</button>
+      </div>
+      <p class="aviso" id="aviso-codigo"></p>
+    </div>
+
+    <div class="panel">
+      <details class="reglas">
+        <summary>Cómo se juega</summary>
+        <ol>
+          <li>Se arman <b>dos equipos</b>. Cada uno elige un <b>jefe de espías</b>.</li>
+          <li>Sobre la mesa quedan <b>25 palabras</b>. Solo los jefes ven de qué
+          color es cada una: rojas, azules, neutrales y <b>una del asesino</b>.</li>
+          <li>El jefe de turno toca <b>Ver clave</b>, la mira y dice una
+          <b>pista de una sola palabra y un número</b>: el número dice cuántas
+          palabras de la mesa tienen que ver con esa pista.</li>
+          <li>Su equipo va tocando palabras. Si aciertan una del color propio
+          siguen; pueden arriesgar <b>una vez más</b> que el número.</li>
+          <li>Si tocan una neutral o una del rival, <b>se termina el turno</b>.
+          Si tocan la del <b>asesino</b>, pierden en el acto.</li>
+          <li>Gana el equipo que destapa primero <b>todas sus palabras</b>. El
+          que arranca tiene una de más.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ pantalla de juego ============ -->
+  <section id="juego" class="screen">
+    <div class="marcador">
+      <div class="equipo rojo" id="eq-rojo">
+        <div class="nombre">Rojo</div>
+        <div class="faltan" id="faltan-rojo">9</div>
+      </div>
+      <div class="equipo azul" id="eq-azul">
+        <div class="nombre">Azul</div>
+        <div class="faltan" id="faltan-azul">8</div>
+      </div>
+    </div>
+
+    <div class="cinta" id="cinta-clave">
+      <span>👁</span>
+      <span>Vista del jefe de espías. Que nadie más mire la pantalla.</span>
+    </div>
+
+    <div class="barra" id="barra">
+      <div class="texto">
+        <div class="titulo" id="barra-titulo">Turno del equipo rojo</div>
+        <div class="pie" id="barra-pie">El jefe mira la clave y da la pista.</div>
+      </div>
+      <div class="intentos" id="intentos" hidden>0</div>
+    </div>
+
+    <div id="grilla" role="grid" aria-label="Palabras de la partida"></div>
+
+    <div class="pie-acciones">
+      <button id="btn-clave" class="btn">Ver clave</button>
+      <button id="btn-pista" class="btn">Dar pista</button>
+      <button id="btn-fin-turno" class="btn" hidden>Terminar turno</button>
+      <button id="btn-menu" class="btn ghost">Menú</button>
+      <button id="btn-codigo" class="btn ghost" style="flex:1 1 100%">Código —</button>
+    </div>
+  </section>
+</div>
+
+<!-- ============ capa: pista ============ -->
+<div class="capa" id="capa-pista">
+  <div class="caja">
+    <h2 id="pista-titulo">Pista del equipo rojo</h2>
+    <p>Una sola palabra y cuántas cartas de la mesa tienen que ver con ella.</p>
+    <input id="pista-texto" class="texto" type="text" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" maxlength="24"
+           placeholder="Palabra" aria-label="Palabra de la pista">
+    <div class="numeros" id="pista-numeros"></div>
+    <div class="acciones">
+      <button id="pista-cancelar" class="btn ghost">Cancelar</button>
+      <button id="pista-ok" class="btn primary">Dar pista</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ capa: final ============ -->
+<div class="capa" id="capa-final">
+  <div class="caja final">
+    <p style="margin:0;color:var(--muted);font-size:13px">Fin de la partida</p>
+    <div class="quien" id="final-quien">Gana rojo</div>
+    <p class="motivo" id="final-motivo"></p>
+    <div class="acciones">
+      <button id="final-menu" class="btn ghost">Menú</button>
+      <button id="final-revancha" class="btn primary">Revancha</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ capa: confirmar salida ============ -->
+<div class="capa" id="capa-salir">
+  <div class="caja">
+    <h2>¿Dejar esta partida?</h2>
+    <p>Se pierde lo que va jugado. El código de la partida es
+    <b id="salir-codigo" style="color:var(--text);letter-spacing:.1em"></b>.</p>
+    <div class="acciones">
+      <button id="salir-no" class="btn ghost">Seguir jugando</button>
+      <button id="salir-si" class="btn">Salir al menú</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Mazo de palabras. Todas comunes y de una sola palabra, para que la pista
+     del jefe pueda apuntar a cualquiera sin explicaciones. */
+  var PALABRAS = [
+    "ABEJA","ACEITE","ACORDEÓN","ADUANA","AGENTE","AGUA","AGUJA","AIRE","AJEDREZ","ALA",
+    "ALARMA","ALFOMBRA","ALMOHADA","ALTAR","AMÉRICA","ANCLA","ÁNGEL","ANILLO","ANTENA","ARAÑA",
+    "ÁRBOL","ARCO","ARENA","ARGENTINA","ARMA","ARTISTA","ASADO","ÁTOMO","AUTOR","AVIÓN",
+    "AZÚCAR","BAILE","BALA","BALCÓN","BALLENA","BANCO","BANDA","BANDERA","BAÑO","BARBA",
+    "BARCO","BARRIO","BASE","BATERÍA","BEBÉ","BESO","BICHO","BLOQUE","BOCA","BOLSA",
+    "BOMBA","BOSQUE","BOTA","BOTÓN","BRAZO","BRUJA","BUZO","CABALLO","CABEZA","CABLE",
+    "CADENA","CAFÉ","CAJA","CALLE","CAMA","CÁMARA","CAMPO","CANAL","CANCHA","CANTO",
+    "CAPITÁN","CARA","CARBÓN","CARTA","CASA","CASCO","CASTILLO","CEBRA","CENTRO","CEREBRO",
+    "CERO","CHINA","CHOCOLATE","CIELO","CIENCIA","CIRCO","CIUDAD","CLAVO","COCINA","CÓDIGO",
+    "COLA","COLEGIO","COLOR","CONCIERTO","CONEJO","CORAZÓN","CORONA","CORREO","CORRIENTE","CRISTAL",
+    "CRUZ","CUADRO","CUCHARA","CUERDA","CUERNO","CUEVA","DADO","DEDO","DESIERTO","DIAMANTE",
+    "DIBUJO","DIENTE","DINOSAURIO","DISCO","DOCTOR","DRAGÓN","DUCHA","DULCE","ECLIPSE","ECO",
+    "EGIPTO","ELEFANTE","ENANO","ENERGÍA","ESCALERA","ESCUDO","ESPADA","ESPEJO","ESQUINA","ESTACIÓN",
+    "ESTATUA","ESTRELLA","ESTUDIO","EUROPA","FÁBRICA","FANTASMA","FARO","FIESTA","FIGURA","FLAUTA",
+    "FLECHA","FLOR","FÓSFORO","FRENO","FRUTA","FUEGO","FUENTE","FÚTBOL","GALLETA","GALLO",
+    "GANCHO","GARRA","GATO","GIGANTE","GLOBO","GOL","GOMA","GORRA","GOTA","GRANJA",
+    "GRIFO","GUANTE","GUERRA","GUITARRA","GUSANO","HACHA","HADA","HELADO","HÉROE","HIELO",
+    "HIERRO","HIJO","HILO","HISTORIA","HOJA","HOMBRO","HORNO","HOSPITAL","HOTEL","HUELLA",
+    "HUESO","HUEVO","HUMO","IGLESIA","IMÁN","IMPERIO","INDIA","INSECTO","ISLA","JABÓN",
+    "JARDÍN","JAULA","JEFE","JIRAFA","JOYA","JUEGO","JUGO","JUNGLA","JÚPITER","KOALA",
+    "LABIO","LADRÓN","LAGO","LÁMPARA","LANA","LÁPIZ","LATA","LECHE","LENGUA","LEÓN",
+    "LETRA","LEY","LIBRO","LIMÓN","LINTERNA","LISTA","LLAVE","LLUVIA","LOBO","LUNA",
+    "LUPA","LUZ","MADERA","MAESTRO","MAGIA","MALETA","MANCHA","MANO","MANZANA","MAPA",
+    "MÁQUINA","MAR","MARTE","MARTILLO","MÁSCARA","MEDALLA","MENSAJE","MESA","METAL","MIEL",
+    "MINA","MISIÓN","MOLINO","MONEDA","MONO","MONSTRUO","MONTAÑA","MOSCA","MOTOR","MUELLE",
+    "MUÑECA","MURO","MÚSICA","NARANJA","NARIZ","NAVE","NIDO","NIEBLA","NIEVE","NOCHE",
+    "NORTE","NOTA","NUBE","NUDO","NÚMERO","OASIS","OBRA","OCÉANO","OJO","OLA",
+    "OLIMPO","OLLA","ORO","ORQUESTA","OSO","OTOÑO","OVEJA","PÁJARO","PALA","PALACIO",
+    "PALOMA","PAN","PANTALLA","PAPEL","PARAGUAS","PARED","PARQUE","PARTIDO","PASTO","PATIO",
+    "PATO","PECHO","PELÍCULA","PELO","PELOTA","PERLA","PERRO","PESCADO","PIANO","PIE",
+    "PIEDRA","PIEL","PILA","PILOTO","PIMIENTA","PINGÜINO","PINTURA","PIRATA","PISTA","PLANETA",
+    "PLANTA","PLATA","PLATO","PLAYA","PLAZA","PLUMA","POLICÍA","POLVO","POZO","PREMIO",
+    "PRÍNCIPE","PUENTE","PUERTA","PULPO","PULSO","PUNTO","QUESO","QUÍMICA","RADIO","RAÍZ",
+    "RAMA","RANA","RATA","RATÓN","RAYO","RED","REGALO","REGLA","REINA","RELOJ",
+    "REMO","REY","RÍO","ROBOT","ROCA","ROMA","ROPA","ROSA","RUEDA","RUIDO",
+    "RUINA","SAL","SALTO","SANGRE","SAPO","SARTÉN","SECRETO","SELVA","SEMILLA","SERPIENTE",
+    "SILLA","SIRENA","SOGA","SOL","SOLDADO","SOMBRA","SOMBRERO","SOPA","SUEÑO","SUERTE",
+    "TABLA","TALLER","TAMBOR","TANQUE","TAZA","TEATRO","TECHO","TECLA","TELA","TEMPLO",
+    "TENEDOR","TESORO","TIBURÓN","TIEMPO","TIENDA","TIERRA","TIGRE","TIJERA","TINTA","TORMENTA",
+    "TORNILLO","TORO","TORRE","TORTUGA","TRAJE","TREN","TRIÁNGULO","TRIBU","TRONCO","TRUENO",
+    "TÚNEL","UNIVERSO","UÑA","VACA","VALLE","VAMPIRO","VASO","VELA","VENENO","VENTANA",
+    "VERANO","VIAJE","VIDRIO","VIENTO","VINO","VIOLÍN","VOLCÁN","VOZ","VUELO","ZANAHORIA",
+    "ZAPATO","ZORRO"
+  ];
+
+  /* Alfabeto del codigo de partida: sin letras que se confundan (I, O, 0, 1). */
+  var ALFA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var LARGO_CODIGO = 6;
+  var GUARDADO = "codigosecreto.v1";
+
+  var ROJO = 1, AZUL = 2, NEUTRO = 0, ASESINO = 3;
+
+  var partida = null;      // partida en curso (ver nuevaPartida)
+  var ganadas = { rojo: 0, azul: 0 };
+  var elegida = -1;        // carta tocada una vez, esperando confirmacion
+  var verClave = false;
+  var pistaNum = 1;
+  var puedeGuardar = true;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var grilla = $("grilla");
+  var cartas = [];
+
+  /* --- azar reproducible: del codigo salen siempre las mismas cartas --- */
+
+  function semilla(txt){
+    var h = 2166136261;
+    for (var i = 0; i < txt.length; i++){
+      h ^= txt.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function dado(estado){
+    var s = estado;
+    return function(){
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function mezclar(arr, azar){
+    for (var i = arr.length - 1; i > 0; i--){
+      var j = Math.floor(azar() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function nuevoCodigo(){
+    var c = "";
+    var buf = null;
+    try {
+      buf = new Uint32Array(LARGO_CODIGO);
+      window.crypto.getRandomValues(buf);
+    } catch (e) { buf = null; }
+    for (var i = 0; i < LARGO_CODIGO; i++){
+      var n = buf ? buf[i] : Math.floor(Math.random() * 4294967296);
+      c += ALFA.charAt(n % ALFA.length);
+    }
+    return c;
+  }
+
+  function limpiarCodigo(txt){
+    var t = String(txt || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    for (var i = 0; i < t.length; i++){
+      if (ALFA.indexOf(t.charAt(i)) < 0) return "";
+    }
+    return t.length === LARGO_CODIGO ? t : "";
+  }
+
+  function conGuion(codigo){
+    return codigo.slice(0, 3) + "-" + codigo.slice(3);
+  }
+
+  /* --- armado de la partida --- */
+
+  function nuevaPartida(codigo, espejo){
+    var azar = dado(semilla("codigo-secreto:" + codigo));
+    var mazo = mezclar(PALABRAS.slice(), azar).slice(0, 25);
+    var empieza = azar() < 0.5 ? ROJO : AZUL;
+    var otro = empieza === ROJO ? AZUL : ROJO;
+
+    var clave = [];
+    var i;
+    for (i = 0; i < 9; i++) clave.push(empieza);
+    for (i = 0; i < 8; i++) clave.push(otro);
+    for (i = 0; i < 7; i++) clave.push(NEUTRO);
+    clave.push(ASESINO);
+    mezclar(clave, azar);
+
+    return {
+      codigo: codigo,
+      palabras: mazo,
+      clave: clave,
+      abiertas: clave.map(function(){ return false; }),
+      empieza: empieza,
+      turno: empieza,
+      pista: null,          // { texto, num, restantes }  restantes -1 = sin limite
+      fin: null,            // { gana, motivo }
+      contada: false,       // si ya se sumo al historial
+      espejo: !!espejo      // segundo telefono, solo para mirar la clave
+    };
+  }
+
+  function otroEquipo(eq){ return eq === ROJO ? AZUL : ROJO; }
+  function nombreEquipo(eq){ return eq === ROJO ? "rojo" : "azul"; }
+  function claseEquipo(eq){ return eq === ROJO ? "rojo" : "azul"; }
+
+  function faltan(eq){
+    var n = 0;
+    for (var i = 0; i < 25; i++){
+      if (partida.clave[i] === eq && !partida.abiertas[i]) n++;
+    }
+    return n;
+  }
+
+  /* --- guardado --- */
+
+  function guardar(){
+    if (!puedeGuardar) return;
+    try {
+      localStorage.setItem(GUARDADO, JSON.stringify({ partida: partida, ganadas: ganadas }));
+    } catch (e) { puedeGuardar = false; }
+  }
+
+  function cargar(){
+    var crudo = null;
+    try { crudo = localStorage.getItem(GUARDADO); } catch (e) { puedeGuardar = false; }
+    if (!crudo) return;
+    try {
+      var d = JSON.parse(crudo);
+      if (d && d.ganadas) ganadas = { rojo: d.ganadas.rojo | 0, azul: d.ganadas.azul | 0 };
+      var p = d && d.partida;
+      if (p && p.palabras && p.palabras.length === 25 && p.clave && p.clave.length === 25){
+        partida = p;
+      }
+    } catch (e) {}
+  }
+
+  /* --- pantallas --- */
+
+  function pantalla(cual){
+    $("inicio").classList.toggle("on", cual === "inicio");
+    $("juego").classList.toggle("on", cual === "juego");
+    window.scrollTo(0, 0);
+  }
+
+  function capa(id, abierta){
+    $(id).classList.toggle("on", abierta);
+  }
+
+  function vibrar(ms){
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  }
+
+  /* --- grilla --- */
+
+  function construirGrilla(){
+    grilla.innerHTML = "";
+    cartas = [];
+    for (var i = 0; i < 25; i++){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "carta";
+      b.dataset.i = String(i);
+      b.innerHTML = '<span class="marca"></span><span class="txt"></span>';
+      grilla.appendChild(b);
+      cartas.push(b);
+    }
+  }
+
+  function pintarCartas(){
+    for (var i = 0; i < 25; i++){
+      var b = cartas[i];
+      var abierta = partida.abiertas[i] || !!partida.fin;
+      var largo = partida.palabras[i].length;
+      b.className = "carta k" + partida.clave[i]
+        + (abierta ? " abierta" : "")
+        + (elegida === i ? " elegida" : "")
+        + (largo > 9 ? " muy-larga" : largo > 7 ? " larga" : "");
+      b.querySelector(".txt").textContent = partida.palabras[i];
+      b.setAttribute("aria-label", partida.palabras[i] + (abierta ? " (destapada)" : ""));
+      b.disabled = abierta;
+    }
+    grilla.classList.toggle("clave", verClave);
+    grilla.classList.toggle("bloqueada", !!partida.fin || !partida.pista);
+  }
+
+  /* --- cabecera y botones --- */
+
+  function pintarTodo(){
+    var r = faltan(ROJO), a = faltan(AZUL);
+    $("faltan-rojo").textContent = r;
+    $("faltan-azul").textContent = a;
+    $("eq-rojo").classList.toggle("activo", !partida.fin && partida.turno === ROJO);
+    $("eq-azul").classList.toggle("activo", !partida.fin && partida.turno === AZUL);
+
+    var barra = $("barra");
+    barra.className = "barra " + (partida.fin ? "" : claseEquipo(partida.turno));
+    var intentos = $("intentos");
+
+    if (partida.fin){
+      $("barra-titulo").textContent = "Ganó el equipo " + nombreEquipo(partida.fin.gana);
+      $("barra-titulo").classList.remove("pista");
+      $("barra-pie").textContent = partida.fin.motivo;
+      intentos.hidden = true;
+    } else if (!partida.pista){
+      $("barra-titulo").textContent = "Turno del equipo " + nombreEquipo(partida.turno);
+      $("barra-titulo").classList.remove("pista");
+      $("barra-pie").textContent = "El jefe mira la clave y da la pista.";
+      intentos.hidden = true;
+    } else {
+      $("barra-titulo").textContent = partida.pista.texto + " · "
+        + (partida.pista.num < 0 ? "∞" : partida.pista.num);
+      $("barra-titulo").classList.add("pista");
+      $("barra-pie").textContent = "Pista del equipo " + nombreEquipo(partida.turno)
+        + " · toque una carta y confirme";
+      intentos.hidden = false;
+      intentos.textContent = partida.pista.restantes < 0 ? "∞" : partida.pista.restantes;
+      intentos.title = "Intentos que quedan";
+    }
+
+    $("btn-clave").textContent = verClave ? "Ocultar clave" : "Ver clave";
+    $("cinta-clave").classList.toggle("on", verClave);
+    $("cinta-clave").lastElementChild.textContent = partida.espejo
+      ? "Vista del jefe. Este teléfono es un espejo: las cartas se destapan en el otro."
+      : "Vista del jefe de espías. Que nadie más mire la pantalla.";
+
+    $("btn-pista").hidden = !!partida.fin || !!partida.pista;
+    $("btn-fin-turno").hidden = !!partida.fin || !partida.pista;
+    $("btn-codigo").textContent = "Código " + conGuion(partida.codigo);
+
+    pintarCartas();
+  }
+
+  function sacudirBarra(texto){
+    var barra = $("barra");
+    $("barra-pie").textContent = texto;
+    barra.classList.remove("sacude");
+    void barra.offsetWidth;
+    barra.classList.add("sacude");
+  }
+
+  /* --- jugadas --- */
+
+  function tocarCarta(i){
+    if (!partida || partida.fin || partida.abiertas[i]) return;
+    if (!partida.pista){
+      sacudirBarra("Primero el jefe del equipo " + nombreEquipo(partida.turno) + " da la pista.");
+      return;
+    }
+    if (elegida !== i){
+      elegida = i;
+      pintarCartas();
+      $("barra-pie").textContent = "¿" + partida.palabras[i] + "? Tocala otra vez para confirmar.";
+      return;
+    }
+    destapar(i);
+  }
+
+  function destapar(i){
+    partida.abiertas[i] = true;
+    elegida = -1;
+    var k = partida.clave[i];
+    var equipo = partida.turno;
+
+    if (k === ASESINO){
+      vibrar([40, 60, 120]);
+      terminar(otroEquipo(equipo), "El equipo " + nombreEquipo(equipo)
+        + " destapó la carta del asesino.");
+      return;
+    }
+
+    vibrar(k === equipo ? 18 : [15, 45, 15]);
+
+    if (faltan(ROJO) === 0){ terminar(ROJO, "El equipo rojo destapó todas sus palabras."); return; }
+    if (faltan(AZUL) === 0){ terminar(AZUL, "El equipo azul destapó todas sus palabras."); return; }
+
+    if (k === equipo){
+      if (partida.pista.restantes > 0) partida.pista.restantes--;
+      if (partida.pista.restantes === 0){
+        cambiarTurno("Se acabaron los intentos.");
+      } else {
+        pintarTodo();
+        $("barra-pie").textContent = "¡Bien! Sigan o toquen Terminar turno.";
+      }
+    } else if (k === NEUTRO){
+      cambiarTurno("Carta neutral: cambia el turno.");
+    } else {
+      cambiarTurno("Era del equipo " + nombreEquipo(k) + ": cambia el turno.");
+    }
+    guardar();
+  }
+
+  function cambiarTurno(motivo){
+    partida.turno = otroEquipo(partida.turno);
+    partida.pista = null;
+    elegida = -1;
+    verClave = false;
+    pintarTodo();
+    if (motivo) $("barra-pie").textContent = motivo + " Turno del equipo "
+      + nombreEquipo(partida.turno) + ".";
+    guardar();
+  }
+
+  function terminar(gana, motivo){
+    partida.fin = { gana: gana, motivo: motivo };
+    partida.pista = null;
+    elegida = -1;
+    verClave = false;
+    if (!partida.contada && !partida.espejo){
+      partida.contada = true;
+      if (gana === ROJO) ganadas.rojo++; else ganadas.azul++;
+    }
+    pintarTodo();
+    guardar();
+    var quien = $("final-quien");
+    quien.textContent = "Gana " + nombreEquipo(gana);
+    quien.className = "quien " + claseEquipo(gana);
+    $("final-motivo").textContent = motivo;
+    setTimeout(function(){ capa("capa-final", true); }, 650);
+  }
+
+  /* --- pista --- */
+
+  function armarNumeros(){
+    var cont = $("pista-numeros");
+    cont.innerHTML = "";
+    var opciones = [1,2,3,4,5,6,7,8,9,-1];
+    opciones.forEach(function(n){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "num" + (n === pistaNum ? " on" : "");
+      b.textContent = n < 0 ? "∞" : String(n);
+      b.title = n < 0 ? "Sin límite de intentos" : n + " cartas";
+      b.addEventListener("click", function(){
+        pistaNum = n;
+        armarNumeros();
+      });
+      cont.appendChild(b);
+    });
+  }
+
+  function abrirPista(){
+    if (!partida || partida.fin) return;
+    pistaNum = 1;
+    $("pista-titulo").textContent = "Pista del equipo " + nombreEquipo(partida.turno);
+    $("pista-texto").value = "";
+    armarNumeros();
+    capa("capa-pista", true);
+    setTimeout(function(){ $("pista-texto").focus(); }, 60);
+  }
+
+  function confirmarPista(){
+    var txt = $("pista-texto").value.trim();
+    if (!txt){ $("pista-texto").focus(); return; }
+    partida.pista = {
+      texto: txt.toUpperCase(),
+      num: pistaNum,
+      restantes: pistaNum < 0 ? -1 : pistaNum + 1
+    };
+    capa("capa-pista", false);
+    verClave = false;
+    elegida = -1;
+    pintarTodo();
+    guardar();
+  }
+
+  /* --- arranque de partidas --- */
+
+  function empezar(codigo, espejo){
+    partida = nuevaPartida(codigo, espejo);
+    elegida = -1;
+    verClave = !!espejo;
+    construirGrilla();
+    pantalla("juego");
+    pintarTodo();
+    guardar();
+  }
+
+  function pintarHistorial(){
+    var hay = ganadas.rojo || ganadas.azul;
+    $("historial").hidden = !hay;
+    $("hist-rojo").textContent = ganadas.rojo;
+    $("hist-azul").textContent = ganadas.azul;
+  }
+
+  function volverAlMenu(){
+    partida = null;
+    verClave = false;
+    elegida = -1;
+    capa("capa-final", false);
+    capa("capa-salir", false);
+    pintarHistorial();
+    pantalla("inicio");
+    guardar();
+  }
+
+  /* --- eventos --- */
+
+  grilla.addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest(".carta") : null;
+    if (!b) return;
+    tocarCarta(Number(b.dataset.i));
+  });
+
+  $("btn-nueva").addEventListener("click", function(){ empezar(nuevoCodigo(), false); });
+
+  $("btn-unir").addEventListener("click", function(){
+    var c = limpiarCodigo($("codigo-in").value);
+    if (!c){
+      $("aviso-codigo").textContent = "El código son 6 letras o números, como AB4-K7M.";
+      return;
+    }
+    $("aviso-codigo").textContent = "";
+    $("codigo-in").value = "";
+    empezar(c, true);
+  });
+
+  $("codigo-in").addEventListener("keydown", function(ev){
+    if (ev.key === "Enter") $("btn-unir").click();
+  });
+
+  $("btn-reset-hist").addEventListener("click", function(){
+    ganadas = { rojo: 0, azul: 0 };
+    pintarHistorial();
+    guardar();
+  });
+
+  $("btn-clave").addEventListener("click", function(){
+    verClave = !verClave;
+    elegida = -1;
+    pintarTodo();
+  });
+
+  $("btn-pista").addEventListener("click", abrirPista);
+
+  $("btn-fin-turno").addEventListener("click", function(){
+    if (!partida || partida.fin || !partida.pista) return;
+    cambiarTurno("Turno terminado.");
+  });
+
+  $("btn-menu").addEventListener("click", function(){
+    if (!partida) return;
+    if (partida.fin){ volverAlMenu(); return; }
+    $("salir-codigo").textContent = conGuion(partida.codigo);
+    capa("capa-salir", true);
+  });
+
+  $("btn-codigo").addEventListener("click", function(){
+    if (!partida) return;
+    var txt = conGuion(partida.codigo);
+    var ok = function(){ $("btn-codigo").textContent = "Código copiado ✓"; };
+    var listo = function(){
+      setTimeout(function(){
+        if (partida) $("btn-codigo").textContent = "Código " + conGuion(partida.codigo);
+      }, 1600);
+    };
+    try {
+      navigator.clipboard.writeText(txt).then(function(){ ok(); listo(); }, listo);
+    } catch (e) { listo(); }
+  });
+
+  $("pista-ok").addEventListener("click", confirmarPista);
+  $("pista-cancelar").addEventListener("click", function(){ capa("capa-pista", false); });
+  $("pista-texto").addEventListener("keydown", function(ev){
+    if (ev.key === "Enter") confirmarPista();
+  });
+
+  $("final-menu").addEventListener("click", volverAlMenu);
+  $("final-revancha").addEventListener("click", function(){
+    capa("capa-final", false);
+    empezar(nuevoCodigo(), false);
+  });
+
+  $("salir-no").addEventListener("click", function(){ capa("capa-salir", false); });
+  $("salir-si").addEventListener("click", volverAlMenu);
+
+  // Tocar el fondo de una capa la cierra (salvo la del final).
+  ["capa-pista", "capa-salir"].forEach(function(id){
+    $(id).addEventListener("click", function(ev){
+      if (ev.target === this) capa(id, false);
+    });
+  });
+
+  /* --- inicio --- */
+
+  cargar();
+  pintarHistorial();
+  if (partida){
+    construirGrilla();
+    pantalla("juego");
+    pintarTodo();
+    if (partida.fin){
+      var quien = $("final-quien");
+      quien.textContent = "Gana " + nombreEquipo(partida.fin.gana);
+      quien.className = "quien " + claseEquipo(partida.fin.gana);
+      $("final-motivo").textContent = partida.fin.motivo;
+      capa("capa-final", true);
+    }
+  }
+
+  if ("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("./sw.js").catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>

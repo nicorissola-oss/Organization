@@ -208,6 +208,8 @@
     background:rgba(224,69,63,.16);border:1px solid rgba(224,69,63,.5);
   }
   .cinta.on{display:flex}
+  .cinta.info{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--muted)}
+  .cinta.info b{color:var(--text);letter-spacing:.1em}
 
   /* --- capas --- */
 
@@ -261,9 +263,11 @@
 
     <div class="panel">
       <h2>Partida nueva</h2>
-      <p>Se reparten 25 palabras al azar en este teléfono. Va pasando de mano en
-      mano: los jefes miran la clave, los equipos adivinan.</p>
-      <button id="btn-nueva" class="btn primary wide">Empezar partida</button>
+      <p>Con dos dispositivos cada uno tiene lo suyo: en este quedan las
+      palabras <b>sin colores</b>, a la vista de los que adivinan; en el otro,
+      la clave con los colores para los jefes de espías.</p>
+      <button id="btn-mesa" class="btn primary wide">Pantalla del equipo</button>
+      <button id="btn-solo" class="btn wide" style="margin-top:8px">Jugar con un solo teléfono</button>
       <div id="historial" class="historial" hidden>
         <span>Ganadas</span>
         <b class="r" id="hist-rojo">0</b><span>·</span><b class="a" id="hist-azul">0</b>
@@ -272,15 +276,16 @@
     </div>
 
     <div class="panel">
-      <h2>Segundo teléfono para el otro jefe</h2>
-      <p>Cada partida tiene un código. Si lo escribís en otro teléfono, aparece
-      la misma clave y los dos jefes miran la suya sin pasarse el aparato. Las
-      cartas que se destapan se marcan en el teléfono principal.</p>
+      <h2>Pantalla de los jefes</h2>
+      <p>Escribí acá el código que muestra la pantalla del equipo: aparecen las
+      mismas 25 palabras, pero con los colores a la vista. Los dos jefes pueden
+      usar este dispositivo, o cada uno el suyo con el mismo código. A medida
+      que el equipo destapa cartas, se marcan acá con un toque.</p>
       <div class="campo">
         <input id="codigo-in" type="text" inputmode="text" autocomplete="off"
                autocapitalize="characters" spellcheck="false" maxlength="7"
                placeholder="Código" aria-label="Código de la partida">
-        <button id="btn-unir" class="btn">Ver clave</button>
+        <button id="btn-unir" class="btn">Ver la clave</button>
       </div>
       <p class="aviso" id="aviso-codigo"></p>
     </div>
@@ -292,9 +297,9 @@
           <li>Se arman <b>dos equipos</b>. Cada uno elige un <b>jefe de espías</b>.</li>
           <li>Sobre la mesa quedan <b>25 palabras</b>. Solo los jefes ven de qué
           color es cada una: rojas, azules, neutrales y <b>una del asesino</b>.</li>
-          <li>El jefe de turno toca <b>Ver clave</b>, la mira y dice una
-          <b>pista de una sola palabra y un número</b>: el número dice cuántas
-          palabras de la mesa tienen que ver con esa pista.</li>
+          <li>El jefe de turno mira la clave y dice una <b>pista de una sola
+          palabra y un número</b>: el número dice cuántas palabras de la mesa
+          tienen que ver con esa pista.</li>
           <li>Su equipo va tocando palabras. Si aciertan una del color propio
           siguen; pueden arriesgar <b>una vez más</b> que el número.</li>
           <li>Si tocan una neutral o una del rival, <b>se termina el turno</b>.
@@ -324,6 +329,11 @@
       <span>Vista del jefe de espías. Que nadie más mire la pantalla.</span>
     </div>
 
+    <div class="cinta info" id="cinta-codigo">
+      <span>📱</span>
+      <span>Código para la pantalla de los jefes.</span>
+    </div>
+
     <div class="barra" id="barra">
       <div class="texto">
         <div class="titulo" id="barra-titulo">Turno del equipo rojo</div>
@@ -338,6 +348,8 @@
       <button id="btn-clave" class="btn">Ver clave</button>
       <button id="btn-pista" class="btn">Dar pista</button>
       <button id="btn-fin-turno" class="btn" hidden>Terminar turno</button>
+      <button id="btn-turno" class="btn" hidden>Cambiar turno</button>
+      <button id="btn-deshacer" class="btn ghost" hidden>Deshacer marca</button>
       <button id="btn-menu" class="btn ghost">Menú</button>
       <button id="btn-codigo" class="btn ghost" style="flex:1 1 100%">Código —</button>
     </div>
@@ -445,6 +457,10 @@
 
   var ROJO = 1, AZUL = 2, NEUTRO = 0, ASESINO = 3;
 
+  /* Modos de pantalla:
+     "solo"  un telefono que va de mano en mano, con boton para ver la clave;
+     "mesa"  la pantalla que mira el equipo, siempre sin colores;
+     "jefes" la pantalla de los jefes, con la clave siempre a la vista. */
   var partida = null;      // partida en curso (ver nuevaPartida)
   var ganadas = { rojo: 0, azul: 0 };
   var elegida = -1;        // carta tocada una vez, esperando confirmacion
@@ -514,7 +530,7 @@
 
   /* --- armado de la partida --- */
 
-  function nuevaPartida(codigo, espejo){
+  function nuevaPartida(codigo, modo){
     var azar = dado(semilla("codigo-secreto:" + codigo));
     var mazo = mezclar(PALABRAS.slice(), azar).slice(0, 25);
     var empieza = azar() < 0.5 ? ROJO : AZUL;
@@ -538,9 +554,13 @@
       pista: null,          // { texto, num, restantes }  restantes -1 = sin limite
       fin: null,            // { gana, motivo }
       contada: false,       // si ya se sumo al historial
-      espejo: !!espejo      // segundo telefono, solo para mirar la clave
+      modo: modo,           // "solo" | "mesa" | "jefes"
+      ultima: null          // ultima carta marcada en la pantalla de los jefes
     };
   }
+
+  function esJefes(){ return !!partida && partida.modo === "jefes"; }
+  function esMesa(){ return !!partida && partida.modo === "mesa"; }
 
   function otroEquipo(eq){ return eq === ROJO ? AZUL : ROJO; }
   function nombreEquipo(eq){ return eq === ROJO ? "rojo" : "azul"; }
@@ -572,6 +592,7 @@
       if (d && d.ganadas) ganadas = { rojo: d.ganadas.rojo | 0, azul: d.ganadas.azul | 0 };
       var p = d && d.partida;
       if (p && p.palabras && p.palabras.length === 25 && p.clave && p.clave.length === 25){
+        if (!p.modo) p.modo = p.espejo ? "jefes" : "solo";
         partida = p;
       }
     } catch (e) {}
@@ -623,7 +644,7 @@
       b.disabled = abierta;
     }
     grilla.classList.toggle("clave", verClave);
-    grilla.classList.toggle("bloqueada", !!partida.fin || !partida.pista);
+    grilla.classList.toggle("bloqueada", !!partida.fin || (!partida.pista && !esJefes()));
   }
 
   /* --- cabecera y botones --- */
@@ -644,10 +665,17 @@
       $("barra-titulo").classList.remove("pista");
       $("barra-pie").textContent = partida.fin.motivo;
       intentos.hidden = true;
+    } else if (esJefes()){
+      $("barra-titulo").textContent = "Turno del equipo " + nombreEquipo(partida.turno);
+      $("barra-titulo").classList.remove("pista");
+      $("barra-pie").textContent = "Marcá acá las cartas que el equipo destapa.";
+      intentos.hidden = true;
     } else if (!partida.pista){
       $("barra-titulo").textContent = "Turno del equipo " + nombreEquipo(partida.turno);
       $("barra-titulo").classList.remove("pista");
-      $("barra-pie").textContent = "El jefe mira la clave y da la pista.";
+      $("barra-pie").textContent = esMesa()
+        ? "Anotá la pista que dijo el jefe."
+        : "El jefe mira la clave y da la pista.";
       intentos.hidden = true;
     } else {
       $("barra-titulo").textContent = partida.pista.texto + " · "
@@ -660,14 +688,28 @@
       intentos.title = "Intentos que quedan";
     }
 
+    $("btn-clave").hidden = partida.modo !== "solo";
     $("btn-clave").textContent = verClave ? "Ocultar clave" : "Ver clave";
     $("cinta-clave").classList.toggle("on", verClave);
-    $("cinta-clave").lastElementChild.textContent = partida.espejo
-      ? "Vista del jefe. Este teléfono es un espejo: las cartas se destapan en el otro."
+    $("cinta-clave").lastElementChild.textContent = esJefes()
+      ? "Pantalla de los jefes: que el equipo no la vea."
       : "Vista del jefe de espías. Que nadie más mire la pantalla.";
 
-    $("btn-pista").hidden = !!partida.fin || !!partida.pista;
-    $("btn-fin-turno").hidden = !!partida.fin || !partida.pista;
+    // En la pantalla del equipo el codigo queda a la vista hasta que se
+    // destapa la primera carta, para que los jefes alcancen a copiarlo.
+    var arrancando = partida.abiertas.indexOf(true) < 0;
+    var mostrarCodigo = esMesa() && arrancando && !partida.fin;
+    $("cinta-codigo").classList.toggle("on", mostrarCodigo);
+    if (mostrarCodigo){
+      $("cinta-codigo").lastElementChild.innerHTML =
+        "Para la pantalla de los jefes: <b>" + conGuion(partida.codigo) + "</b>";
+    }
+
+    $("btn-pista").hidden = esJefes() || !!partida.fin || !!partida.pista;
+    $("btn-pista").textContent = esMesa() ? "Anotar pista" : "Dar pista";
+    $("btn-fin-turno").hidden = esJefes() || !!partida.fin || !partida.pista;
+    $("btn-turno").hidden = !esJefes() || !!partida.fin;
+    $("btn-deshacer").hidden = !esJefes() || !partida.ultima;
     $("btn-codigo").textContent = "Código " + conGuion(partida.codigo);
 
     pintarCartas();
@@ -685,8 +727,10 @@
 
   function tocarCarta(i){
     if (!partida || partida.fin || partida.abiertas[i]) return;
-    if (!partida.pista){
-      sacudirBarra("Primero el jefe del equipo " + nombreEquipo(partida.turno) + " da la pista.");
+    if (!partida.pista && !esJefes()){
+      sacudirBarra(esMesa()
+        ? "Anotá la pista que dijo el jefe del equipo " + nombreEquipo(partida.turno) + "."
+        : "Primero el jefe del equipo " + nombreEquipo(partida.turno) + " da la pista.");
       return;
     }
     if (elegida !== i){
@@ -699,6 +743,7 @@
   }
 
   function destapar(i){
+    if (esJefes()) partida.ultima = { i: i, turno: partida.turno, fin: partida.fin };
     partida.abiertas[i] = true;
     elegida = -1;
     var k = partida.clave[i];
@@ -717,12 +762,12 @@
     if (faltan(AZUL) === 0){ terminar(AZUL, "El equipo azul destapó todas sus palabras."); return; }
 
     if (k === equipo){
-      if (partida.pista.restantes > 0) partida.pista.restantes--;
-      if (partida.pista.restantes === 0){
+      if (partida.pista && partida.pista.restantes > 0) partida.pista.restantes--;
+      if (partida.pista && partida.pista.restantes === 0){
         cambiarTurno("Se acabaron los intentos.");
       } else {
         pintarTodo();
-        $("barra-pie").textContent = "¡Bien! Sigan o toquen Terminar turno.";
+        if (!esJefes()) $("barra-pie").textContent = "¡Bien! Sigan o toquen Terminar turno.";
       }
     } else if (k === NEUTRO){
       cambiarTurno("Carta neutral: cambia el turno.");
@@ -736,7 +781,7 @@
     partida.turno = otroEquipo(partida.turno);
     partida.pista = null;
     elegida = -1;
-    verClave = false;
+    verClave = esJefes();
     pintarTodo();
     if (motivo) $("barra-pie").textContent = motivo + " Turno del equipo "
       + nombreEquipo(partida.turno) + ".";
@@ -747,8 +792,8 @@
     partida.fin = { gana: gana, motivo: motivo };
     partida.pista = null;
     elegida = -1;
-    verClave = false;
-    if (!partida.contada && !partida.espejo){
+    verClave = esJefes();
+    if (!partida.contada && !esJefes()){
       partida.contada = true;
       if (gana === ROJO) ganadas.rojo++; else ganadas.azul++;
     }
@@ -758,7 +803,22 @@
     quien.textContent = "Gana " + nombreEquipo(gana);
     quien.className = "quien " + claseEquipo(gana);
     $("final-motivo").textContent = motivo;
+    $("final-revancha").hidden = esJefes();
     setTimeout(function(){ capa("capa-final", true); }, 650);
+  }
+
+  function deshacerMarca(){
+    if (!partida || !partida.ultima) return;
+    var m = partida.ultima;
+    partida.abiertas[m.i] = false;
+    partida.turno = m.turno;
+    partida.fin = m.fin;
+    partida.ultima = null;
+    elegida = -1;
+    capa("capa-final", false);
+    pintarTodo();
+    $("barra-pie").textContent = "Se desmarcó " + partida.palabras[m.i] + ".";
+    guardar();
   }
 
   /* --- pista --- */
@@ -784,7 +844,8 @@
   function abrirPista(){
     if (!partida || partida.fin) return;
     pistaNum = 1;
-    $("pista-titulo").textContent = "Pista del equipo " + nombreEquipo(partida.turno);
+    $("pista-titulo").textContent = (esMesa() ? "Pista para el equipo " : "Pista del equipo ")
+      + nombreEquipo(partida.turno);
     $("pista-texto").value = "";
     armarNumeros();
     capa("capa-pista", true);
@@ -800,7 +861,7 @@
       restantes: pistaNum < 0 ? -1 : pistaNum + 1
     };
     capa("capa-pista", false);
-    verClave = false;
+    verClave = esJefes();
     elegida = -1;
     pintarTodo();
     guardar();
@@ -808,10 +869,10 @@
 
   /* --- arranque de partidas --- */
 
-  function empezar(codigo, espejo){
-    partida = nuevaPartida(codigo, espejo);
+  function empezar(codigo, modo){
+    partida = nuevaPartida(codigo, modo);
     elegida = -1;
-    verClave = !!espejo;
+    verClave = modo === "jefes";
     construirGrilla();
     pantalla("juego");
     pintarTodo();
@@ -844,7 +905,8 @@
     tocarCarta(Number(b.dataset.i));
   });
 
-  $("btn-nueva").addEventListener("click", function(){ empezar(nuevoCodigo(), false); });
+  $("btn-mesa").addEventListener("click", function(){ empezar(nuevoCodigo(), "mesa"); });
+  $("btn-solo").addEventListener("click", function(){ empezar(nuevoCodigo(), "solo"); });
 
   $("btn-unir").addEventListener("click", function(){
     var c = limpiarCodigo($("codigo-in").value);
@@ -854,7 +916,7 @@
     }
     $("aviso-codigo").textContent = "";
     $("codigo-in").value = "";
-    empezar(c, true);
+    empezar(c, "jefes");
   });
 
   $("codigo-in").addEventListener("keydown", function(ev){
@@ -879,6 +941,13 @@
     if (!partida || partida.fin || !partida.pista) return;
     cambiarTurno("Turno terminado.");
   });
+
+  $("btn-turno").addEventListener("click", function(){
+    if (!partida || partida.fin) return;
+    cambiarTurno("");
+  });
+
+  $("btn-deshacer").addEventListener("click", deshacerMarca);
 
   $("btn-menu").addEventListener("click", function(){
     if (!partida) return;
@@ -909,8 +978,9 @@
 
   $("final-menu").addEventListener("click", volverAlMenu);
   $("final-revancha").addEventListener("click", function(){
+    var modo = partida ? partida.modo : "solo";
     capa("capa-final", false);
-    empezar(nuevoCodigo(), false);
+    empezar(nuevoCodigo(), modo === "jefes" ? "solo" : modo);
   });
 
   $("salir-no").addEventListener("click", function(){ capa("capa-salir", false); });
@@ -928,6 +998,7 @@
   cargar();
   pintarHistorial();
   if (partida){
+    verClave = partida.modo === "jefes";
     construirGrilla();
     pantalla("juego");
     pintarTodo();
@@ -936,6 +1007,7 @@
       quien.textContent = "Gana " + nombreEquipo(partida.fin.gana);
       quien.className = "quien " + claseEquipo(partida.fin.gana);
       $("final-motivo").textContent = partida.fin.motivo;
+      $("final-revancha").hidden = esJefes();
       capa("capa-final", true);
     }
   }

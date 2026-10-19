@@ -72,21 +72,27 @@ perder en el acto.
 
 - **Roles**: cada equipo elige un **jefe de espías**. Solo los jefes ven de qué
   color es cada palabra.
-- **Pista**: el jefe toca "Dar pista", escribe **una palabra y un número**
-  (o ∞ para intentos libres). El equipo tiene ese número **más uno** de
-  intentos.
+- **Dos dispositivos, dos pantallas**: en uno se toca **Pantalla del equipo** y
+  quedan las 25 palabras **sin colores**, para los que adivinan. Ahí aparece un
+  código (ej. `AB4-K7M`); escrito en el otro dispositivo, en **Pantalla de los
+  jefes**, salen las mismas palabras con la clave **siempre a la vista**. No
+  hace falta internet ni cuenta: las palabras y los colores salen del código.
+  Los dos jefes pueden compartir un dispositivo o usar uno cada uno con el
+  mismo código.
+- **Un solo teléfono**: si no hay dos, está el modo de siempre, con el botón
+  **Ver clave** que pinta los colores y una cinta roja de aviso; se apaga sola
+  al dar la pista y al cambiar de turno.
+- **Pista**: **una palabra y un número** (o ∞ para intentos libres). El equipo
+  tiene ese número **más uno** de intentos. En la pantalla del equipo se anota
+  lo que dijo el jefe, así queda el contador a la vista.
 - **Adivinar**: se toca una carta y se vuelve a tocar para confirmar, así no se
   destapa nada de un roce. Si es del color propio siguen; si es neutral o del
   rival, cambia el turno; si es la del asesino, pierden.
+- **En la pantalla de los jefes** se va marcando con un toque lo que el equipo
+  destapa, para seguir el tablero sin perder el hilo. Si se marca de más, está
+  **Deshacer marca**, y **Cambiar turno** por si el equipo cortó antes.
 - **Ganar**: el primero que destapa todas sus palabras. El equipo que arranca
   tiene una carta de más.
-- **Ver clave**: el botón pinta la grilla con los colores y avisa con una cinta
-  roja para que nadie más mire. Se apaga sola al dar la pista y al cambiar de
-  turno.
-- **Segundo teléfono**: cada partida tiene un código (ej. `AB4-K7M`). Si se
-  escribe en otro teléfono aparecen las mismas palabras con la misma clave, así
-  los dos jefes miran la suya sin pasarse el aparato. Las cartas se destapan en
-  el teléfono principal.
 - **Marcador**: cuántas cartas le faltan a cada equipo y cuántas partidas ganó
   cada uno. La partida en curso se guarda: si se cierra la app, sigue donde
   estaba.

@@ -1,6 +1,6 @@
 /* Guarda el juego en el telefono para que abra sin internet.
    Al cambiar los archivos, subir CACHE de version. */
-var CACHE = "codigo-secreto-v1";
+var CACHE = "codigo-secreto-v2";
 var ARCHIVOS = [
   "./",
   "./index.html",
